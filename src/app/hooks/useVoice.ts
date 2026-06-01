@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 
 export const useVoice = () => {
-  const speak = useCallback((text: string, rate = 1) => {
+  const speak = useCallback((text: string, rate = 0.85) => {
     if (!window.speechSynthesis) {
       console.warn("Web Speech API no disponible");
       return;
@@ -12,20 +12,38 @@ export const useVoice = () => {
 
     const utterance = new SpeechSynthesisUtterance(text);
     
-    // Configuración para voz clara, natural y lenta (accesible para no-usuarios de PC)
+    // Configuración MEJORADA para voz más clara, natural y entendible
     utterance.lang = "es-ES";
-    utterance.rate = Math.max(0.5, Math.min(1.2, rate)); // 0.5 - 1.2 (más lento por defecto)
-    utterance.pitch = 1;
+    utterance.rate = Math.max(0.7, Math.min(1.0, rate)); // 0.7 - 1.0 (más natural, menos robótico)
+    utterance.pitch = 1.3; // Más alto = más claro y juvenil para adolescentes
     utterance.volume = 1;
     
-    // Seleccionar voz femenina latina/española si está disponible (más natural que la robótica)
+    // Seleccionar mejor voz disponible (prioridad: calidad > idioma)
     const voices = window.speechSynthesis.getVoices();
-    const spanishVoice = voices.find(
-      v => v.lang.startsWith("es") && (v.name.toLowerCase().includes("female") || v.name.toLowerCase().includes("mujer"))
-    ) || voices.find(v => v.lang.startsWith("es"));
     
-    if (spanishVoice) {
-      utterance.voice = spanishVoice;
+    // Intentar voces en orden de preferencia de calidad
+    let selectedVoice = 
+      // Prioridad 1: Voces femeninas de calidad en español de España
+      voices.find(v => v.lang === "es-ES" && v.name.includes("Female")) ||
+      voices.find(v => v.lang === "es-ES" && (v.name.toLowerCase().includes("mujer") || v.name.toLowerCase().includes("woman"))) ||
+      
+      // Prioridad 2: Voces femeninas latinoamericanas (más naturales)
+      voices.find(v => v.lang.startsWith("es") && (v.name.toLowerCase().includes("female") || v.name.toLowerCase().includes("mujer"))) ||
+      
+      // Prioridad 3: Cualquier voz en español de España
+      voices.find(v => v.lang === "es-ES") ||
+      
+      // Prioridad 4: Cualquier voz en español
+      voices.find(v => v.lang.startsWith("es")) ||
+      
+      // Fallback: primera voz disponible
+      voices[0];
+    
+    if (selectedVoice) {
+      utterance.voice = selectedVoice;
+      console.log(`📢 Voz seleccionada: ${selectedVoice.name} (${selectedVoice.lang})`);
+    } else {
+      console.warn("⚠️ No hay voces disponibles en el sistema");
     }
 
     window.speechSynthesis.speak(utterance);

@@ -18,8 +18,8 @@ export default function DashboardScreen() {
 
   const activities = [
     { emoji: "📖", color: "from-[#3b82f6] to-[#60a5fa]", link: "/letters", badge: "🔵", title: "Letras" },
-    { emoji: "🔤", color: "from-[#8b5cf6] to-[#a78bfa]", link: "/words", badge: "🟣", title: "Palabras" },
-    { emoji: "✍️", color: "from-[#f59e0b] to-[#fbbf24]", link: "/words", badge: "🟠", title: "Escribir" },
+    { emoji: "🔤", color: "from-[#8b5cf6] to-[#a78bfa]", link: "/words", badge: "🟣", title: "Sílabas" },
+    { emoji: "🧩", color: "from-[#f59e0b] to-[#fbbf24]", link: "/writing", badge: "🟠", title: "Palabras" },
     { emoji: "🎤", color: "from-[#10b981] to-[#34d399]", link: "/voice", badge: "🟢", title: "Hablar" },
     { emoji: "🎮", color: "from-[#ec4899] to-[#f472b6]", link: "/games", badge: "🔴", title: "Juegos" },
     { emoji: "🏆", color: "from-[#6366f1] to-[#818cf8]", link: "/gamification", badge: "⭐", title: "Logros" },
@@ -118,13 +118,15 @@ export default function DashboardScreen() {
       {/* Actividades - SOLO ICONOS GIGANTES */}
       <div className="grid grid-cols-2 gap-4">
         {activities.map((activity, index) => (
-          <Link to={activity.link} key={index} onClick={() => handleActivityClick(activity.title)}>
+          <Link to={activity.link} key={index}>
             <motion.div
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: index * 0.1 }}
               whileHover={{ scale: 1.08 }}
               whileTap={{ scale: 0.95 }}
+              onMouseEnter={() => handleActivityClick(activity.title)}
+              onClick={() => handleActivityClick(activity.title)}
               className={`bg-gradient-to-br ${activity.color} rounded-3xl p-6 flex flex-col items-center justify-center gap-3 shadow-xl hover:shadow-2xl transition-all cursor-pointer relative aspect-square`}
             >
               {/* Badge de color */}

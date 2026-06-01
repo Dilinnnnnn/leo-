@@ -124,6 +124,7 @@ export default function GamesScreen() {
               whileHover={{ scale: 1.08 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => handleGameClick(game.difficulty, index)}
+              onMouseEnter={() => handleGameClick(game.difficulty, index)}
               className={`bg-gradient-to-br ${game.color} rounded-3xl p-6 flex flex-col items-center justify-center gap-2 shadow-xl hover:shadow-2xl transition-all cursor-pointer aspect-square`}
             >
               {/* Icono principal GIGANTE */}

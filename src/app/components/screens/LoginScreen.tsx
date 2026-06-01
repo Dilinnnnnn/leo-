@@ -30,12 +30,14 @@ export default function LoginScreen() {
       {/* Opciones visuales para ingresar - MEGA SIMPLIFICADAS */}
       <div className="w-full max-w-md space-y-4">
         {/* Opción 1: Ingresar */}
-        <Link to="/dashboard" onClick={() => handleOptionClick("Ingresar")}>
+        <Link to="/dashboard">
           <motion.div
             initial={{ opacity: 0, x: -50 }}
             animate={{ opacity: 1, x: 0 }}
             whileHover={{ scale: 1.05, x: 10 }}
             whileTap={{ scale: 0.95 }}
+            onMouseEnter={() => handleOptionClick("Ingresar")}
+            onClick={() => handleOptionClick("Ingresar")}
             className="bg-white rounded-3xl shadow-2xl p-8 flex items-center justify-center gap-6 cursor-pointer hover:shadow-3xl transition-all"
           >
             <span className="text-9xl">👤</span>
@@ -44,13 +46,15 @@ export default function LoginScreen() {
         </Link>
 
         {/* Opción 2: Nuevo usuario */}
-        <Link to="/dashboard" onClick={() => handleOptionClick("Nuevo usuario")}>
+        <Link to="/dashboard">
           <motion.div
             initial={{ opacity: 0, x: -50 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.1 }}
             whileHover={{ scale: 1.05, x: 10 }}
             whileTap={{ scale: 0.95 }}
+            onMouseEnter={() => handleOptionClick("Nuevo usuario")}
+            onClick={() => handleOptionClick("Nuevo usuario")}
             className="bg-white rounded-3xl shadow-2xl p-8 flex items-center justify-center gap-6 cursor-pointer hover:shadow-3xl transition-all"
           >
             <span className="text-9xl">✨</span>
@@ -59,13 +63,15 @@ export default function LoginScreen() {
         </Link>
 
         {/* Opción 3: Juega ahora */}
-        <Link to="/dashboard" onClick={() => handleOptionClick("Juega ahora")}>
+        <Link to="/dashboard">
           <motion.div
             initial={{ opacity: 0, x: -50 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.2 }}
             whileHover={{ scale: 1.05, x: 10 }}
             whileTap={{ scale: 0.95 }}
+            onMouseEnter={() => handleOptionClick("Juega ahora")}
+            onClick={() => handleOptionClick("Juega ahora")}
             className="bg-gradient-to-r from-[#f59e0b] to-[#fbbf24] rounded-3xl shadow-2xl p-8 flex items-center justify-center gap-6 cursor-pointer hover:shadow-3xl transition-all"
           >
             <span className="text-9xl">🚀</span>

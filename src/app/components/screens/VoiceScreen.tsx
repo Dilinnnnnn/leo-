@@ -168,6 +168,7 @@ export default function VoiceScreen() {
           animate={{ scale: [1, 1.1, 1] }}
           transition={{ duration: 2, repeat: Infinity }}
           onClick={() => speakWord(currentWord.word)}
+          onMouseEnter={() => speakWord(currentWord.word)}
           className="absolute top-4 right-4 bg-gradient-to-r from-[#10b981] to-[#34d399] text-white p-4 rounded-full shadow-lg hover:shadow-xl transition-all"
         >
           <Volume2 className="w-8 h-8" />

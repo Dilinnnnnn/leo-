@@ -9,7 +9,7 @@ export default function LettersScreen() {
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [showResult, setShowResult] = useState(false);
   const [currentLetterIndex, setCurrentLetterIndex] = useState(0);
-  const { speak, speakLetter, stop } = useVoice();
+  const { speak, speakLetter, speakWord, stop } = useVoice();
 
   const letters = Object.keys(letterData);
   const currentLetter = letters[currentLetterIndex];
@@ -48,7 +48,8 @@ export default function LettersScreen() {
     setShowResult(true);
 
     if (isCorrect) {
-      speak("¡Correcto!");
+      // Feedback: "Correcto, A - Árbol"
+      speak(`Correcto, ${currentLetter} - ${letterInfo.wordExample}`);
       setTimeout(() => {
         setShowResult(false);
         setSelectedOption(null);
@@ -72,6 +73,14 @@ export default function LettersScreen() {
 
   const handleAudioClick = () => {
     speakLetter(currentLetter);
+  };
+
+  const handleLetterHover = () => {
+    speak(currentLetter);
+  };
+
+  const handleWordHover = () => {
+    speakWord(letterInfo.wordExample);
   };
 
   useEffect(() => {
@@ -133,6 +142,7 @@ export default function LettersScreen() {
           animate={{ scale: [1, 1.1, 1] }}
           transition={{ duration: 2, repeat: Infinity }}
           onClick={handleAudioClick}
+          onMouseEnter={handleAudioClick}
           className="absolute top-4 right-4 bg-gradient-to-r from-[#3b82f6] to-[#60a5fa] text-white p-3 rounded-full shadow-lg hover:shadow-xl transition-all"
         >
           <Volume2 className="w-6 h-6" />
@@ -145,6 +155,8 @@ export default function LettersScreen() {
             rotate: [0, 5, -5, 0],
           }}
           transition={{ duration: 2, repeat: Infinity }}
+          onMouseEnter={handleLetterHover}
+          className="cursor-pointer"
         >
           <h1 className="text-[12rem] font-bold text-transparent bg-clip-text bg-gradient-to-br from-[#3b82f6] to-[#60a5fa] leading-none">
             {currentLetter}
@@ -156,7 +168,8 @@ export default function LettersScreen() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
-          className="text-8xl mt-4"
+          className="text-8xl mt-4 cursor-pointer"
+          onMouseEnter={handleWordHover}
         >
           {letterInfo.learningEmoji}
         </motion.div>
