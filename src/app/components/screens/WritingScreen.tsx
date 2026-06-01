@@ -7,12 +7,12 @@ import { useVoice } from "../../hooks/useVoice";
 
 export default function WritingScreen() {
   const [currentWordIndex, setCurrentWordIndex] = useState(0);
-  const [currentPosition, setCurrentPosition] = useState(0);
-  const [selectedLetters, setSelectedLetters] = useState<string[]>([]);
+  const [placedLetters, setPlacedLetters] = useState<string[]>([]);
   const [availableLetters, setAvailableLetters] = useState<string[]>([]);
-  const [feedback, setFeedback] = useState<"correct" | "incorrect" | null>(null);
+  const [draggedLetter, setDraggedLetter] = useState<string | null>(null);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [showResult, setShowResult] = useState(false);
-  const [mistakes, setMistakes] = useState(0);
+  const [feedback, setFeedback] = useState<"correct" | "incorrect" | null>(null);
   const { speak, stop } = useVoice();
 
   const currentWord = completeWords[currentWordIndex];
@@ -23,10 +23,8 @@ export default function WritingScreen() {
     const letters = targetWord.split("");
     const shuffled = letters.sort(() => Math.random() - 0.5);
     setAvailableLetters(shuffled);
-    setSelectedLetters([]);
-    setCurrentPosition(0);
+    setPlacedLetters(Array(targetWord.length).fill(""));
     setFeedback(null);
-    setMistakes(0);
 
     // Reproducir palabra al cargar
     const timer = setTimeout(() => speak(currentWord.word), 500);
@@ -36,39 +34,70 @@ export default function WritingScreen() {
     };
   }, [currentWordIndex, currentWord.word, targetWord, speak, stop]);
 
-  const handleLetterClick = (letter: string) => {
-    const correctLetter = targetWord[currentPosition];
+  const handleDragStart = (letter: string, index: number) => {
+    setDraggedLetter(letter);
+    setDraggedIndex(index);
+  };
 
-    if (letter === correctLetter) {
-      // ✅ Correcto
+  const handleDrop = (position: number) => {
+    if (!draggedLetter || draggedIndex === null) return;
+
+    // Verificar si la letra es correcta para esta posición
+    if (draggedLetter === targetWord[position]) {
+      // ✅ Correcto - coloca la letra
+      const newPlaced = [...placedLetters];
+      newPlaced[position] = draggedLetter;
+      setPlacedLetters(newPlaced);
+
+      // Remover de disponibles
+      const newAvailable = availableLetters.filter(
+        (_, idx) => idx !== draggedIndex
+      );
+      setAvailableLetters(newAvailable);
       setFeedback("correct");
-      speak(`${letter}. Correcto!`);
-      
-      const newSelected = [...selectedLetters, letter];
-      setSelectedLetters(newSelected);
-      setCurrentPosition(currentPosition + 1);
 
-      // Si completó la palabra
-      if (newSelected.length === targetWord.length) {
-        setShowResult(true);
-        speak(`¡Correcto! La palabra es ${targetWord}`);
-        setTimeout(() => {
-          if (currentWordIndex < completeWords.length - 1) {
-            setCurrentWordIndex(currentWordIndex + 1);
-            setShowResult(false);
-          } else {
-            window.location.href = "/results";
-          }
-        }, 3000);
-      }
+      speak(`${draggedLetter}. Correcto!`);
 
       setTimeout(() => setFeedback(null), 500);
     } else {
-      // ❌ Incorrecto
+      // ❌ Incorrecto - rechaza
       setFeedback("incorrect");
-      speak("Eso no es correcto. Intenta otra letra");
-      setMistakes(mistakes + 1);
+      speak("Eso no va ahí. Intenta en otra posición");
       setTimeout(() => setFeedback(null), 800);
+    }
+
+    setDraggedLetter(null);
+    setDraggedIndex(null);
+  };
+
+  const handleRemoveLetter = (position: number) => {
+    const letter = placedLetters[position];
+    if (letter) {
+      const newPlaced = [...placedLetters];
+      newPlaced[position] = "";
+      setPlacedLetters(newPlaced);
+
+      // Volver a disponibles
+      setAvailableLetters([...availableLetters, letter]);
+    }
+  };
+
+  const isComplete = placedLetters.join("") === targetWord;
+
+  const handleCheck = () => {
+    if (isComplete) {
+      setShowResult(true);
+      speak(`Correcto! La palabra es ${targetWord}`);
+      setTimeout(() => {
+        if (currentWordIndex < completeWords.length - 1) {
+          setCurrentWordIndex(currentWordIndex + 1);
+          setShowResult(false);
+        } else {
+          window.location.href = "/results";
+        }
+      }, 3000);
+    } else {
+      speak("Completa la palabra primero");
     }
   };
 
@@ -141,88 +170,106 @@ export default function WritingScreen() {
         <span className="text-4xl">👇</span>
       </div>
 
-      {/* PALABRA EN CONSTRUCCIÓN - Casillas que se llenan */}
+      {/* ROMPECABEZAS - Recuadros para colocar letras en orden */}
       <motion.div
-        className="bg-white/90 backdrop-blur-sm rounded-2xl p-6 mb-6 shadow-xl text-center"
+        className="bg-white/90 backdrop-blur-sm rounded-2xl p-6 mb-6 shadow-xl"
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        <div className="mb-4">
-          <span className="text-xl font-bold text-[#f59e0b]">
-            Letra {currentPosition + 1} de {targetWord.length}
+        <div className="text-center mb-4">
+          <span className="text-2xl font-bold text-[#f59e0b]">
+            Coloca las letras en orden
           </span>
         </div>
 
-        {/* Mostrar palabra en construcción */}
-        <div className="flex justify-center gap-2 mb-6">
-          {targetWord.split("").map((letter, idx) => (
+        {/* Recuadros para soltar letras EN ORDEN */}
+        <div className="flex justify-center gap-3 mb-6 flex-wrap">
+          {targetWord.split("").map((correctLetter, position) => (
             <motion.div
-              key={`display-${idx}`}
+              key={`slot-${position}`}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => handleDrop(position)}
+              onClick={() => placedLetters[position] && handleRemoveLetter(position)}
+              whileHover={{ scale: 1.08 }}
               animate={
-                idx < selectedLetters.length
-                  ? { scale: [1, 1.1, 1], rotate: [0, 5, -5, 0] }
+                feedback === "incorrect"
+                  ? {
+                      x: [0, -10, 10, -10, 0],
+                      rotate: [0, -5, 5, -5, 0],
+                    }
                   : {}
               }
-              transition={{ duration: 0.5 }}
-              className={`w-16 h-20 rounded-2xl flex items-center justify-center border-4 font-bold text-3xl ${
-                idx < selectedLetters.length
+              transition={{ duration: 0.4 }}
+              className={`w-16 h-20 rounded-2xl flex flex-col items-center justify-center border-4 cursor-pointer transition-all font-bold text-3xl ${
+                placedLetters[position]
                   ? "border-solid border-[#10b981] bg-gradient-to-br from-[#10b981] to-[#34d399] text-white shadow-lg"
-                  : "border-dashed border-[#fbbf24] bg-white"
+                  : "border-dashed border-[#fbbf24] bg-white hover:bg-yellow-50"
               }`}
             >
-              {idx < selectedLetters.length ? selectedLetters[idx] : "?"}
+              {placedLetters[position] ? (
+                <motion.span
+                  initial={{ scale: 0, rotate: 180 }}
+                  animate={{ scale: 1, rotate: 0 }}
+                >
+                  {placedLetters[position]}
+                </motion.span>
+              ) : (
+                <span className="text-3xl">❓</span>
+              )}
+              {!placedLetters[position] && (
+                <span className="text-xs mt-1 text-gray-400">
+                  {position + 1}
+                </span>
+              )}
             </motion.div>
           ))}
         </div>
 
-        {/* Contador de errores */}
-        <div className="text-lg font-bold text-[#f59e0b]">
-          Errores: {mistakes} ❌
+        {/* Instrucción */}
+        <div className="text-center text-sm text-gray-600 mb-3">
+          Arrastra la letra correcta en orden: 1️⃣ → 2️⃣ → 3️⃣ → 4️⃣
         </div>
       </motion.div>
 
-      {/* BOTONES DE LETRAS GRANDES - Sistema Click */}
-      <div className="bg-white/70 backdrop-blur-sm rounded-3xl p-6 shadow-lg mb-6">
-        <div className="text-center mb-4 text-sm font-bold text-gray-700">
-          ¿Cuál es la siguiente letra?
+      {/* Letras desordenadas para arrastrar */}
+      <div className="bg-white/70 backdrop-blur-sm rounded-3xl p-5 shadow-lg mb-6">
+        <div className="text-center mb-3 text-sm font-bold text-gray-700">
+          🔤 Letras disponibles
         </div>
-
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-5 gap-2">
           {availableLetters.map((letter, index) => (
-            <motion.button
+            <motion.div
               key={`${letter}-${index}`}
-              onClick={() => handleLetterClick(letter)}
+              draggable
+              onDragStart={() => handleDragStart(letter, index)}
               onMouseEnter={() => speak(letter)}
               initial={{ opacity: 0, scale: 0 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: index * 0.05 }}
-              whileHover={{ scale: 1.1, rotate: 5 }}
+              whileHover={{ scale: 1.2, rotate: 10 }}
               whileTap={{ scale: 0.9 }}
-              animate={
-                feedback === "incorrect"
-                  ? {
-                      x: [0, -15, 15, -15, 0],
-                      rotate: [0, -10, 10, -10, 0],
-                    }
-                  : feedback === "correct"
-                    ? {
-                        scale: [1, 1.2, 1],
-                      }
-                    : {}
-              }
-              transition={{ duration: 0.4 }}
-              className="h-24 bg-gradient-to-br from-[#f59e0b] to-[#fbbf24] rounded-2xl shadow-lg flex items-center justify-center cursor-pointer hover:shadow-xl transition-all"
+              className="aspect-square bg-gradient-to-br from-[#f59e0b] to-[#fbbf24] rounded-xl shadow-lg flex items-center justify-center cursor-move hover:shadow-xl transition-all"
             >
-              <span className="text-5xl font-bold text-white">{letter}</span>
-            </motion.button>
+              <span className="text-xl font-bold text-white">{letter}</span>
+            </motion.div>
           ))}
         </div>
       </div>
 
-      {/* Instrucción */}
-      <div className="text-center text-sm font-bold text-gray-700 bg-white/60 rounded-2xl p-3">
-        Haz clic en la letra correcta en orden 👆
-      </div>
+      {/* Botón verificar */}
+      <motion.button
+        whileHover={{ scale: 1.05 }}
+        whileTap={{ scale: 0.95 }}
+        onClick={handleCheck}
+        disabled={!isComplete}
+        className={`w-full py-4 rounded-3xl shadow-2xl transition-all flex items-center justify-center gap-3 font-bold text-xl ${
+          isComplete
+            ? "bg-gradient-to-r from-[#10b981] to-[#34d399] text-white hover:shadow-3xl"
+            : "bg-gray-300 text-gray-500 cursor-not-allowed"
+        }`}
+      >
+        <span className="text-4xl">✓</span> Verificar
+      </motion.button>
 
       {/* Resultado VISUAL */}
       {showResult && (
@@ -256,21 +303,6 @@ export default function WritingScreen() {
           >
             {targetWord}
           </motion.div>
-
-          {mistakes > 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.8 }}
-              className="mt-6 text-3xl"
-            >
-              {mistakes === 1
-                ? "¡Con solo 1 error! 🌟"
-                : mistakes <= 3
-                  ? "¡Muy bien! 👏"
-                  : "¡Sigue intentando! 💪"}
-            </motion.div>
-          )}
         </motion.div>
       )}
     </div>

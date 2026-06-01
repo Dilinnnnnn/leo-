@@ -1,16 +1,16 @@
-import { BrowserRouter, Routes, Route } from "react-router";
-import WelcomeScreen from "./components/screens/WelcomeScreen";
-import LoginScreen from "./components/screens/LoginScreen";
+import { BrowserRouter, Route, Routes } from "react-router";
 import DashboardScreen from "./components/screens/DashboardScreen";
+import GamesScreen from "./components/screens/GamesScreen";
+import GamificationScreen from "./components/screens/GamificationScreen";
 import LettersScreen from "./components/screens/LettersScreen";
+import LoginScreen from "./components/screens/LoginScreen";
+import OfflineScreen from "./components/screens/OfflineScreen";
+import ProfileScreen from "./components/screens/ProfileScreen";
+import ResultsScreen from "./components/screens/ResultsScreen";
+import VoiceScreen from "./components/screens/VoiceScreen";
+import WelcomeScreen from "./components/screens/WelcomeScreen";
 import WordsScreen from "./components/screens/WordsScreen";
 import WritingScreen from "./components/screens/WritingScreen";
-import VoiceScreen from "./components/screens/VoiceScreen";
-import GamificationScreen from "./components/screens/GamificationScreen";
-import ResultsScreen from "./components/screens/ResultsScreen";
-import ProfileScreen from "./components/screens/ProfileScreen";
-import OfflineScreen from "./components/screens/OfflineScreen";
-import GamesScreen from "./components/screens/GamesScreen";
 
 export default function App() {
   return (
