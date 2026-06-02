@@ -1,16 +1,26 @@
 import { Volume2 } from "lucide-react";
 import { motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { completeWords } from "../../constants/completeWordData";
 import { useVoice } from "../../hooks/useVoice";
 
+type Tile = {
+  id: string;
+  letter: string;
+};
+
+const STORAGE_KEY = "writingProgressIndex";
+
 export default function WritingScreen() {
-  const [currentWordIndex, setCurrentWordIndex] = useState(0);
-  const [placedLetters, setPlacedLetters] = useState<string[]>([]);
-  const [availableLetters, setAvailableLetters] = useState<string[]>([]);
-  const [draggedLetter, setDraggedLetter] = useState<string | null>(null);
-  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [currentWordIndex, setCurrentWordIndex] = useState(() => {
+    if (typeof window === "undefined") return 0;
+    const savedIndex = window.localStorage.getItem(STORAGE_KEY);
+    const parsed = Number.parseInt(savedIndex ?? "0", 10);
+    return Number.isNaN(parsed) ? 0 : Math.min(parsed, completeWords.length - 1);
+  });
+  const [availableTiles, setAvailableTiles] = useState<Tile[]>([]);
+  const [builtTiles, setBuiltTiles] = useState<Tile[]>([]);
   const [showResult, setShowResult] = useState(false);
   const [feedback, setFeedback] = useState<"correct" | "incorrect" | null>(null);
   const { speak, stop } = useVoice();
@@ -18,93 +28,110 @@ export default function WritingScreen() {
   const currentWord = completeWords[currentWordIndex];
   const targetWord = currentWord.word;
 
-  // Inicializar letras desordenadas
+  const shuffleTiles = (tiles: Tile[]) => {
+    const copy = [...tiles];
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  };
+
   useEffect(() => {
-    const letters = targetWord.split("");
-    const shuffled = letters.sort(() => Math.random() - 0.5);
-    setAvailableLetters(shuffled);
-    setPlacedLetters(Array(targetWord.length).fill(""));
+    const tiles = targetWord.split("").map((letter, index) => ({
+      id: `${currentWord.id}-${index}`,
+      letter,
+    }));
+
+    setAvailableTiles(shuffleTiles(tiles));
+    setBuiltTiles([]);
     setFeedback(null);
 
-    // Reproducir palabra al cargar
-    const timer = setTimeout(() => speak(currentWord.word), 500);
+    const timer = window.setTimeout(() => speak(currentWord.word), 500);
     return () => {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
       stop();
     };
-  }, [currentWordIndex, currentWord.word, targetWord, speak, stop]);
+  }, [currentWord.id, currentWord.word, targetWord, speak, stop]);
 
-  const handleDragStart = (letter: string, index: number) => {
-    setDraggedLetter(letter);
-    setDraggedIndex(index);
+  useEffect(() => {
+    window.localStorage.setItem(STORAGE_KEY, String(currentWordIndex));
+  }, [currentWordIndex]);
+
+  const builtWord = useMemo(
+    () => builtTiles.map((tile) => tile.letter).join(""),
+    [builtTiles]
+  );
+
+  const isComplete = builtTiles.length === targetWord.length;
+  const isCorrect = builtWord === targetWord;
+  const wordProgress = Math.round((builtTiles.length / targetWord.length) * 100);
+  const overallProgress = Math.round(
+    ((currentWordIndex + builtTiles.length / targetWord.length) / completeWords.length) * 100
+  );
+
+  const handlePickTile = (tileId: string) => {
+    const tile = availableTiles.find((item) => item.id === tileId);
+    if (!tile || builtTiles.length >= targetWord.length) return;
+
+    setAvailableTiles((current) => current.filter((item) => item.id !== tileId));
+    setBuiltTiles((current) => [...current, tile]);
+    speak(tile.letter);
   };
 
-  const handleDrop = (position: number) => {
-    if (!draggedLetter || draggedIndex === null) return;
+  const handleRemoveBuiltTile = (index: number) => {
+    setBuiltTiles((currentBuilt) => {
+      const tile = currentBuilt[index];
+      if (!tile) return currentBuilt;
 
-    // Verificar si la letra es correcta para esta posición
-    if (draggedLetter === targetWord[position]) {
-      // ✅ Correcto - coloca la letra
-      const newPlaced = [...placedLetters];
-      newPlaced[position] = draggedLetter;
-      setPlacedLetters(newPlaced);
-
-      // Remover de disponibles
-      const newAvailable = availableLetters.filter(
-        (_, idx) => idx !== draggedIndex
-      );
-      setAvailableLetters(newAvailable);
-      setFeedback("correct");
-
-      speak(`${draggedLetter}. Correcto!`);
-
-      setTimeout(() => setFeedback(null), 500);
-    } else {
-      // ❌ Incorrecto - rechaza
-      setFeedback("incorrect");
-      speak("Eso no va ahí. Intenta en otra posición");
-      setTimeout(() => setFeedback(null), 800);
-    }
-
-    setDraggedLetter(null);
-    setDraggedIndex(null);
+      setAvailableTiles((currentAvailable) => shuffleTiles([...currentAvailable, tile]));
+      return currentBuilt.filter((_, currentIndex) => currentIndex !== index);
+    });
   };
 
-  const handleRemoveLetter = (position: number) => {
-    const letter = placedLetters[position];
-    if (letter) {
-      const newPlaced = [...placedLetters];
-      newPlaced[position] = "";
-      setPlacedLetters(newPlaced);
-
-      // Volver a disponibles
-      setAvailableLetters([...availableLetters, letter]);
-    }
+  const handleShuffle = () => {
+    setAvailableTiles((current) => shuffleTiles(current));
   };
 
-  const isComplete = placedLetters.join("") === targetWord;
+  const handleClear = () => {
+    if (builtTiles.length === 0) return;
+    setAvailableTiles((current) => shuffleTiles([...current, ...builtTiles]));
+    setBuiltTiles([]);
+  };
 
   const handleCheck = () => {
-    if (isComplete) {
-      setShowResult(true);
-      speak(`Correcto! La palabra es ${targetWord}`);
-      setTimeout(() => {
-        if (currentWordIndex < completeWords.length - 1) {
-          setCurrentWordIndex(currentWordIndex + 1);
-          setShowResult(false);
-        } else {
-          window.location.href = "/results";
-        }
-      }, 3000);
-    } else {
-      speak("Completa la palabra primero");
+    if (!isComplete) {
+      setFeedback("incorrect");
+      speak("Arma la palabra primero");
+      window.setTimeout(() => setFeedback(null), 900);
+      return;
     }
+
+    if (!isCorrect) {
+      setFeedback("incorrect");
+      speak("Orden incorrecto. Intenta otra vez");
+      window.setTimeout(() => setFeedback(null), 900);
+      return;
+    }
+
+    setFeedback("correct");
+    setShowResult(true);
+    speak(`Correcto. La palabra es ${targetWord}`);
+
+    window.setTimeout(() => {
+      if (currentWordIndex < completeWords.length - 1) {
+        setCurrentWordIndex((index) => index + 1);
+        setShowResult(false);
+      } else {
+        window.localStorage.removeItem(STORAGE_KEY);
+        window.location.href = "/results";
+      }
+    }, 2500);
   };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#fed7aa] via-[#fed7aa] to-[#fbbf24] p-6">
-      {/* Header VISUAL */}
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex items-center justify-between mb-4 sticky top-2 z-10">
         <Link to="/dashboard">
           <motion.button
             whileHover={{ scale: 1.1 }}
@@ -123,19 +150,34 @@ export default function WritingScreen() {
           🦉
         </motion.div>
 
-        <div className="flex gap-2">
-          {completeWords.map((_, i) => (
-            <div
-              key={i}
-              className={`w-2.5 h-2.5 rounded-full ${
-                i <= currentWordIndex ? "bg-[#f59e0b]" : "bg-white/50"
-              }`}
+        <div className="flex flex-col items-end gap-1">
+          <span className="text-xs font-bold text-[#92400e]">
+            {currentWordIndex + 1}/{completeWords.length}
+          </span>
+          <div className="w-24 h-2 bg-white/60 rounded-full overflow-hidden">
+            <motion.div
+              className="h-full bg-gradient-to-r from-[#f59e0b] to-[#fbbf24]"
+              animate={{ width: `${overallProgress}%` }}
+              transition={{ type: "spring", stiffness: 120, damping: 20 }}
             />
-          ))}
+          </div>
         </div>
       </div>
 
-      {/* Imagen GRANDE con audio button */}
+      <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-4 mb-5 shadow-lg">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-bold text-[#92400e]">Progreso palabra</span>
+          <span className="text-sm font-bold text-[#92400e]">{wordProgress}%</span>
+        </div>
+        <div className="w-full h-3 bg-[#fff7ed] rounded-full overflow-hidden mt-2">
+          <motion.div
+            className="h-full bg-gradient-to-r from-[#10b981] to-[#34d399]"
+            animate={{ width: `${wordProgress}%` }}
+            transition={{ type: "spring", stiffness: 140, damping: 18 }}
+          />
+        </div>
+      </div>
+
       <motion.div
         initial={{ scale: 0 }}
         animate={{ scale: 1 }}
@@ -163,100 +205,115 @@ export default function WritingScreen() {
         </motion.div>
       </motion.div>
 
-      {/* Indicador visual */}
       <div className="flex items-center justify-center gap-2 mb-4">
-        <span className="text-4xl">👆</span>
+        <span className="text-4xl">🧩</span>
+        <span className="text-4xl">➡️</span>
         <span className="text-4xl">🔤</span>
-        <span className="text-4xl">👇</span>
       </div>
 
-      {/* ROMPECABEZAS - Recuadros para colocar letras en orden */}
       <motion.div
-        className="bg-white/90 backdrop-blur-sm rounded-2xl p-6 mb-6 shadow-xl"
+        className={`bg-white/90 backdrop-blur-sm rounded-2xl p-6 mb-6 shadow-xl ${
+          feedback === "incorrect" ? "ring-4 ring-red-300" : ""
+        }`}
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
       >
         <div className="text-center mb-4">
           <span className="text-2xl font-bold text-[#f59e0b]">
-            Coloca las letras en orden
+            Ordena las piezas para formar la palabra
           </span>
         </div>
 
-        {/* Recuadros para soltar letras EN ORDEN */}
-        <div className="flex justify-center gap-3 mb-6 flex-wrap">
-          {targetWord.split("").map((correctLetter, position) => (
-            <motion.div
-              key={`slot-${position}`}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={() => handleDrop(position)}
-              onClick={() => placedLetters[position] && handleRemoveLetter(position)}
-              whileHover={{ scale: 1.08 }}
-              animate={
-                feedback === "incorrect"
-                  ? {
-                      x: [0, -10, 10, -10, 0],
-                      rotate: [0, -5, 5, -5, 0],
-                    }
-                  : {}
-              }
-              transition={{ duration: 0.4 }}
-              className={`w-16 h-20 rounded-2xl flex flex-col items-center justify-center border-4 cursor-pointer transition-all font-bold text-3xl ${
-                placedLetters[position]
-                  ? "border-solid border-[#10b981] bg-gradient-to-br from-[#10b981] to-[#34d399] text-white shadow-lg"
-                  : "border-dashed border-[#fbbf24] bg-white hover:bg-yellow-50"
-              }`}
-            >
-              {placedLetters[position] ? (
-                <motion.span
-                  initial={{ scale: 0, rotate: 180 }}
-                  animate={{ scale: 1, rotate: 0 }}
+        <motion.div
+          animate={feedback === "incorrect" ? { x: [0, -10, 10, -10, 0] } : {}}
+          transition={{ duration: 0.4 }}
+          className="bg-gradient-to-r from-[#fff7ed] to-[#ffedd5] rounded-2xl p-4 mb-5 border-2 border-[#fed7aa]"
+        >
+          <div className="flex items-center justify-center flex-wrap min-h-16">
+            {builtTiles.map((tile, index) => {
+              const isLast = index === builtTiles.length - 1;
+              return (
+                <motion.button
+                  key={tile.id}
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => handleRemoveBuiltTile(index)}
+                  className={`relative w-14 h-16 bg-gradient-to-br from-[#10b981] to-[#34d399] text-white shadow-lg font-bold text-2xl ${
+                    index === 0 ? "rounded-l-2xl" : "rounded-l-md"
+                  } ${isLast ? "rounded-r-2xl" : "rounded-r-md"} -ml-2`}
+                  style={{
+                    clipPath:
+                      "polygon(0 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 0 100%)",
+                  }}
                 >
-                  {placedLetters[position]}
-                </motion.span>
-              ) : (
-                <span className="text-3xl">❓</span>
-              )}
-              {!placedLetters[position] && (
-                <span className="text-xs mt-1 text-gray-400">
-                  {position + 1}
-                </span>
-              )}
-            </motion.div>
-          ))}
+                  {tile.letter}
+                  {!isLast && (
+                    <span className="absolute -right-2 top-1/2 -translate-y-1/2 w-4 h-4 bg-[#fff7ed] rounded-full border-2 border-[#a7f3d0]" />
+                  )}
+                  {index > 0 && (
+                    <span className="absolute -left-2 top-1/2 -translate-y-1/2 w-4 h-4 bg-[#10b981] rounded-full" />
+                  )}
+                </motion.button>
+              );
+            })}
+            {Array.from({ length: Math.max(0, targetWord.length - builtTiles.length) }).map((_, index) => (
+              <div
+                key={`ghost-${index}`}
+                className="relative w-14 h-16 border-2 border-dotted border-[#fbbf24] bg-white/60 -ml-2"
+                style={{
+                  clipPath:
+                    "polygon(0 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 0 100%)",
+                }}
+              >
+                <span className="absolute -right-2 top-1/2 -translate-y-1/2 w-4 h-4 bg-[#fff7ed] rounded-full border-2 border-[#fed7aa]" />
+              </div>
+            ))}
+          </div>
+        </motion.div>
+
+        <div className="flex items-center justify-between mb-4">
+          <button
+            type="button"
+            onClick={handleShuffle}
+            className="px-4 py-2 rounded-xl bg-white text-[#92400e] font-bold shadow-md hover:shadow-lg transition"
+          >
+            Mezclar
+          </button>
+          <button
+            type="button"
+            onClick={handleClear}
+            className="px-4 py-2 rounded-xl bg-white text-[#92400e] font-bold shadow-md hover:shadow-lg transition"
+          >
+            Limpiar
+          </button>
         </div>
 
-        {/* Instrucción */}
-        <div className="text-center text-sm text-gray-600 mb-3">
-          Arrastra la letra correcta en orden: 1️⃣ → 2️⃣ → 3️⃣ → 4️⃣
+        <div className="bg-white rounded-2xl p-4 shadow-inner">
+          <div className="grid grid-cols-6 gap-2">
+            {availableTiles.map((tile, index) => (
+              <motion.button
+                key={tile.id}
+                type="button"
+                onClick={() => handlePickTile(tile.id)}
+                onMouseEnter={() => speak(tile.letter)}
+                initial={{ opacity: 0, scale: 0 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: index * 0.03 }}
+                whileHover={{ scale: 1.1, rotate: 6 }}
+                whileTap={{ scale: 0.95 }}
+                className="aspect-square bg-gradient-to-br from-[#f59e0b] to-[#fbbf24] rounded-xl flex items-center justify-center shadow-lg"
+              >
+                <span className="text-xl font-bold text-white">{tile.letter}</span>
+              </motion.button>
+            ))}
+          </div>
+        </div>
+
+        <div className="text-center text-sm text-gray-600 mt-4">
+          Toca las piezas en orden para construir la palabra.
         </div>
       </motion.div>
 
-      {/* Letras desordenadas para arrastrar */}
-      <div className="bg-white/70 backdrop-blur-sm rounded-3xl p-5 shadow-lg mb-6">
-        <div className="text-center mb-3 text-sm font-bold text-gray-700">
-          🔤 Letras disponibles
-        </div>
-        <div className="grid grid-cols-5 gap-2">
-          {availableLetters.map((letter, index) => (
-            <motion.div
-              key={`${letter}-${index}`}
-              draggable
-              onDragStart={() => handleDragStart(letter, index)}
-              onMouseEnter={() => speak(letter)}
-              initial={{ opacity: 0, scale: 0 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: index * 0.05 }}
-              whileHover={{ scale: 1.2, rotate: 10 }}
-              whileTap={{ scale: 0.9 }}
-              className="aspect-square bg-gradient-to-br from-[#f59e0b] to-[#fbbf24] rounded-xl shadow-lg flex items-center justify-center cursor-move hover:shadow-xl transition-all"
-            >
-              <span className="text-xl font-bold text-white">{letter}</span>
-            </motion.div>
-          ))}
-        </div>
-      </div>
-
-      {/* Botón verificar */}
       <motion.button
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
@@ -271,7 +328,6 @@ export default function WritingScreen() {
         <span className="text-4xl">✓</span> Verificar
       </motion.button>
 
-      {/* Resultado VISUAL */}
       {showResult && (
         <motion.div
           initial={{ opacity: 0, scale: 0.5 }}
